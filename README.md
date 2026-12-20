@@ -1,4 +1,4 @@
-# avobuck 🥑🪙
+# avobuck
 
 **Your Avocent, now worth a buck.**
 
@@ -8,7 +8,7 @@ screen, and lets you drive keyboard and mouse. Runs on Linux (GTK4) and Windows 
 static `.exe`).
 
 These boxes are excellent hardware that gets thrown out because the original management
-software is dead/abandoned. avobuck brings them back.
+software is dead/abandoned. Avobuck brings them... back!🥑🪙
 
 ## Download
 
