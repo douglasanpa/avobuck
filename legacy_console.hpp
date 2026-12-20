@@ -323,9 +323,17 @@ private:
         unsigned packets=0,frames=0;
         Dvc decoder;
         report("Connected. Waiting for video...");
+        // The control socket is half-duplex for us: our input (mouse/keys) goes out while the
+        // appliance's status comes back on the same socket. If the appliance's status fills our
+        // recv buffer it blocks on write and stops reading our input, wedging send_bytes for the
+        // rest of the session (symptom: mouse works briefly after Take Control, then dies until
+        // the video is reopened). Drain status BEFORE sending and again after EVERY event, so the
+        // appliance always keeps reading us. (Heavier DVC15 color laps first exposed this.)
+        auto drain_status=[&]{while(control.pending(0)){unsigned t;control.receive(t);}};
         while(!stop){
             bool closing=leaving.load();
-            for(auto& event:input.drain())control.send_bytes(event);
+            drain_status();
+            for(auto& event:input.drain()){control.send_bytes(event);drain_status();}
             if(closing)break;
             unsigned wd=enhDepth_.load(); if(!wd)wd=1;
             Accumulator::Mode wm=Accumulator::Mode(enhMode_.load());
@@ -333,9 +341,6 @@ private:
                 depth=wd;mode=wm;overlay.configure(depth,mode);
                 if(!cfg.refresh_ms)refresh_ms=(depth>1?250u:0u);  // stacking needs fresh captures
             }
-            while(control.pending(0)){unsigned t;control.receive(t);} // drain ALL status: a
-            // half-drained control channel back-pressures the appliance, which then stops
-            // reading our input (mouse/keys) — fully draining keeps the duplex flowing.
             bool end=false;
             if(video.pending(input.capturing()?10:50)){
                 auto body=video.receive(type);
