@@ -10,6 +10,23 @@ static `.exe`).
 These boxes are excellent hardware that gets thrown out because the original management
 software is dead/abandoned. avobuck brings them back.
 
+## Download
+
+### ➡️ [Get the latest release](https://github.com/pcbjunkie/avobuck/releases/latest)
+
+No install, no dependencies — just unzip and run.
+
+| Platform | Download |
+|----------|----------|
+| **Windows** (7 – 11, x64) | [Avobuck-Windows-x64-0.2.0.zip](https://github.com/pcbjunkie/avobuck/releases/download/v0.2.0/Avobuck-Windows-x64-0.2.0.zip) |
+| **Linux** (x64) | [Avobuck-Linux-x64-0.2.0.zip](https://github.com/pcbjunkie/avobuck/releases/download/v0.2.0/Avobuck-Linux-x64-0.2.0.zip) |
+
+Unzip and launch `avobuck.exe` (Windows) or the `Avobuck` script (Linux). A `.sha256` for each
+zip is attached to the release if you want to verify the download.
+
+> On GitHub, downloads live under **Releases** (right sidebar), not on the file list or
+> "Packages" — the links above take you straight there.
+
 ## Supported hardware
 
 - **DSR2161-class** (legacy appliances with no web admin page) — e.g. DSR1021/2161/4160
