@@ -24,14 +24,21 @@ No install, no dependencies — just unzip and run.
 Unzip and launch `avobuck.exe` (Windows) or the `Avobuck` script (Linux). A `.sha256` for each
 zip is attached to the release if you want to verify the download.
 
-> On GitHub, downloads live under **Releases** (right sidebar), not on the file list or
-> "Packages" — the links above take you straight there.
-
 ## Supported hardware
 
-- **DSR2161-class** (legacy appliances with no web admin page) — e.g. DSR1021/2161/4160
-  and relatives, over the appliance's native management + video protocol.
-- **DSR8030-class** (newer appliances with a web admin page) — over the web/APCP path.
+Avobuck is targeting the following devices. Development done on DSR2161 and DSR8030 but other units likely to work, though not tested.  
+
+  Tier 1 — legacy native management using DSView with no web admin page
+  - DSR2161 — 16 ports, 2 IP users.
+  - DSR2010 / DSR4010 / DSR1010 — close siblings in the same legacy generation (16-port, 1/2/4 IP paths).
+
+  Tier 2 — more users / legacy 
+  - DSR4160 — 16 ports, 4 simultaneous IP users.
+  - DSR4020 / DSR4030 — 4-user variants, sometimes with dual power supplies.
+  - DSR1021 / DSR1024 / DSR2020 / DSR2030 — smaller/cheaper, 8–16 ports, 1–2 users. Fine budget units.
+
+  Tier 3 — the web admin page models that require Java 7 for video
+  - DSR8020 / DSR8030 / DSR8035 — newer generation multi user / APCP path. 
 
 The client auto-detects which family a host is and uses the right path.
 
