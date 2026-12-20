@@ -304,8 +304,13 @@ private:
         auto ack=video.receive(type);
         if(type!=0x84||ack.empty()||ack[0])throw std::runtime_error("Video connection declined");
 
-        // 3. control kick (identical opcodes to the 8030 path).
-        control.control(1024);control.control(516);control.control(1027,3);
+        // 3. control kick. 1024=HEARTBEAT, 516=keyboard-LED status, 768=REQUESTSETUPDATA,
+        //    770=SETDISPLAYAREA(1024x768). 1027=CMD_SESSIONCONTROL_COLORDEPTH: its frame
+        //    (PacketAVSP.setCmdSetColorDepth) is byte[9]=depth, byte[10]=1, byte[11]=save.
+        //    DEFAULT_COLOR_DEPTH=15 (DVC15, full color); the old value 3 asked for 3-bit —
+        //    which the 2161 serves as flat grayscale. control(1027,15,0x0100) -> byte[9]=15,
+        //    byte[10]=1, byte[11]=0: verified to flip the stream from mono to full color.
+        control.control(1024);control.control(516);control.control(1027,15,0x0100);
         control.control(768);control.control(770,1024,768);
 
         // 4. shared pump loop into the same Picture buffer, with overlay. Depth/mode
