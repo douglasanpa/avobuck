@@ -5,8 +5,14 @@
 #include <mutex>
 #include <deque>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 namespace dsr {
+// Opt-in mouse/input tracing: set AVOBUCK_MOUSELOG=<file> to capture how screen
+// coords map to source coords and how the queue behaves. No-op unless set.
+inline std::FILE* mlog_file(){ static std::FILE* f=[]{ const char* p=std::getenv("AVOBUCK_MOUSELOG"); return p?std::fopen(p,"w"):(std::FILE*)nullptr; }(); return f; }
+#define MLOG(...) do{ if(std::FILE* mf=::dsr::mlog_file()){ std::fprintf(mf,__VA_ARGS__); std::fflush(mf);} }while(0)
 struct Viewport {
     int x=0,y=0,w=0,h=0,sw=0,sh=0;
     static Viewport fit(int width,int height,int sourceW,int sourceH,bool native=false){
@@ -104,8 +110,11 @@ public:
     }
     void pointer(Viewport area,int a,int b,int mask,int wheel=0){
         std::lock_guard<std::mutex> l(lock);
-        if(!enabled||!area.map(a,b,buttons!=0))return;
-        if(queue.size()>256){release();return;}
+        int ra=a,rb=b; bool inb=area.map(a,b,buttons!=0);
+        MLOG("pointer raw=(%d,%d) area=(x%d y%d %dx%d / src %dx%d) map=(%d,%d) inbounds=%d mask=%d wheel=%d enabled=%d q=%zu\n",
+             ra,rb,area.x,area.y,area.w,area.h,area.sw,area.sh,a,b,(int)inb,mask,wheel,(int)enabled,queue.size());
+        if(!enabled||!inb)return;
+        if(queue.size()>256){MLOG("  >> QUEUE OVERFLOW (%zu) -> release(), capture dropped\n",queue.size());release();return;}
         x=a;y=b;
         if(!queue.empty()&&queue.back()[5]==1&&buttons==mask&&!wheel&&
            !queue.back()[14]&&!queue.back()[15]&&!buttons)queue.pop_back();

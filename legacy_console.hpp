@@ -323,17 +323,37 @@ private:
         unsigned packets=0,frames=0;
         Dvc decoder;
         report("Connected. Waiting for video...");
-        // The control socket is half-duplex for us: our input (mouse/keys) goes out while the
-        // appliance's status comes back on the same socket. If the appliance's status fills our
-        // recv buffer it blocks on write and stops reading our input, wedging send_bytes for the
-        // rest of the session (symptom: mouse works briefly after Take Control, then dies until
-        // the video is reopened). Drain status BEFORE sending and again after EVERY event, so the
-        // appliance always keeps reading us. (Heavier DVC15 color laps first exposed this.)
+        // Drain the appliance's status off the (half-duplex) control socket so it keeps reading us.
         auto drain_status=[&]{while(control.pending(0)){unsigned t;control.receive(t);}};
+        // Mouse pacing (matches DSView's m_nMouseThrottleTime / MAX_UNACKNOWLEDGED_MOUSE_PACKETS):
+        // the appliance paces mouse input and wedges if flooded. We send at most one pure move per
+        // throttle window, keeping only the latest position (lossless for absolute positioning), and
+        // always forward button/wheel transitions immediately. This is the real fix for "mouse moves
+        // briefly then dies" — Windows WM_MOUSEMOVE fires far faster than GTK motion, so only Windows
+        // overran the appliance (and heavier DVC15 color left it even less input headroom).
+        const auto throttle=std::chrono::milliseconds(15);
+        auto mouseSent=Clock::now()-std::chrono::seconds(1);
+        Bytes pendingMove; int lastButtons=0;
+        auto is_mouse=[](const Bytes& e){return e.size()>=16&&e[4]==2&&e[5]==1;};
         while(!stop){
             bool closing=leaving.load();
             drain_status();
-            for(auto& event:input.drain()){control.send_bytes(event);drain_status();}
+            { auto evs=input.drain();
+              for(auto& event:evs){
+                  auto now=Clock::now();
+                  if(is_mouse(event)){
+                      bool wheel=event[14]||event[15];
+                      bool move=!wheel&&int(event[9])==lastButtons;   // same-button motion → paceable
+                      if(move&&now-mouseSent<throttle){pendingMove=event;continue;}
+                      lastButtons=event[9];mouseSent=now;pendingMove.clear();
+                  }
+                  control.send_bytes(event);
+                  drain_status();
+              }
+            }
+            if(!pendingMove.empty()&&Clock::now()-mouseSent>=throttle){     // deliver the final rest position
+                control.send_bytes(pendingMove);pendingMove.clear();mouseSent=Clock::now();drain_status();
+            }
             if(closing)break;
             unsigned wd=enhDepth_.load(); if(!wd)wd=1;
             Accumulator::Mode wm=Accumulator::Mode(enhMode_.load());
