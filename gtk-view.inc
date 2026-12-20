@@ -143,9 +143,13 @@ void open_window(string target,string key,std::shared_ptr<Ticket> t){
         auto w=GTK_WINDOW(v->window);
         gtk_window_set_title(w,("Avobuck  /  "+host+"  /  "+target).c_str());
         gtk_window_set_default_size(w,1024,810);
+        gtk_window_set_decorated(w,FALSE);   // borderless: the viewer strip carries min/max/close
         auto root=box(nullptr,false,0);
         gtk_window_set_child(w,root);
-        auto strip=box(root,true,4,"viewerbar");
+        // Wrap the toolbar in a window handle so dragging empty strip area moves the (undecorated) window.
+        auto handle=add(root,gtk_window_handle_new());
+        auto strip=box(nullptr,true,4,"viewerbar");
+        gtk_window_handle_set_child(GTK_WINDOW_HANDLE(handle),strip);
         auto overlay=add(root,gtk_overlay_new());
         gtk_widget_set_vexpand(overlay,TRUE);
         auto choices=v->popup=add(nullptr,gtk_grid_new(),"macro-list");

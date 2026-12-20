@@ -323,7 +323,9 @@ void open_selected(bool media=false){
 }
 void saved_list(){
     SendDlgItemMessageW(window,10,CB_RESETCONTENT,0,0);
-    for(auto& kv:known())SendDlgItemMessageW(window,10,CB_ADDSTRING,0,(LPARAM)wide(kv.first).c_str());
+    auto all=known();                                   // web / APCP switches
+    for(auto& kv:known(true))all.emplace(kv.first,kv.second);  // + legacy (DSR2161) consoles
+    for(auto& kv:all)SendDlgItemMessageW(window,10,CB_ADDSTRING,0,(LPARAM)wide(kv.first).c_str());
     put(window,10,host);
 }
 INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
@@ -385,7 +387,7 @@ INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
             put(d,13,"");page=0;legacyCancel=false;
             auto data=std::make_shared<LegacyData>();
             job("Connecting to switch...",[data]{*data=legacy_fetch(host,pin,legacyUser,legacyPass,legacyCancel);},[data]{
-                legacyData=*data;remember(host,pin,true);online=true;fill_pages();controls();
+                legacyData=*data;remember(host,pin,true);saved_list();online=true;fill_pages();controls();
                 SendDlgItemMessageW(window,16,LB_SETCURSEL,0,0);render(legacy_rows(0));put(window,10,host);
                 status(legacyData.appliance.label()+" — "+std::to_string(legacyData.targets.size())+
                        " targets. Double-click an idle target to open.");

@@ -229,7 +229,7 @@ void legacy_show(string key,bool refresh){
 void legacy_connected(){
     remember(host,pin,true);
     clear(nav);
-    label(nav,"RELAY","brand");label(nav,model.c_str(),"sub");
+    label(nav,"AVOBUCK","brand");label(nav,model.c_str(),"sub");
     button(nav,"Targets",[]{legacy_show("targets");});
     button(nav,"IQ modules",[]{legacy_show("modules");});
     button(nav,"Appliance",[]{legacy_show("appliance");});
@@ -348,19 +348,20 @@ void show(string key,bool refresh){
 void connected(){
     remember(host,pin);
     clear(nav);
-    label(nav,"RELAY","brand");label(nav,host,"sub");
+    label(nav,"AVOBUCK","brand");label(nav,host,"sub");
     for(auto p:panels)button(nav,p.title,[p]{show(p.id);});
     button(nav,"Sign out",[]{if(!screens.empty()){message("Close the consoles first.");return;}run("Signing out…",[]{session.reset();},login);});
     render("home");
 }
 void login(){
     clear(nav);clear(mainbox);cache.clear();pin.clear();
-    label(nav,"RELAY","brand");label(nav,"DSR manager","sub");
+    label(nav,"AVOBUCK","brand");label(nav,"DSR manager","sub");
     label(mainbox,"Connect to a switch","title");
     label(mainbox,"Enter a DSR hostname or IP address. Credentials stay in memory.","muted");
     auto card=box(mainbox,false,10,"card");
     auto address=entry(card,"Switch address",false,host);
-    auto saved=known();
+    auto saved=known();                                     // web / APCP switches
+    for(auto& kv:known(true))saved.emplace(kv.first,kv.second);  // + legacy (DSR2161) consoles
     auto controls=box(card);
     auto detect=
     button(card,"Detect KVM",[=]{
