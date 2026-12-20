@@ -1,5 +1,5 @@
 #pragma once
-// Relay links one TLS library for both console families. The 8030 path needs
+// avobuck links one TLS library for both console families. The 8030 path needs
 // TLS 1.2 + AES128-SHA; the DSR2161 generation offers only RC4-MD5 / DES over
 // TLS 1.0. OpenSSL 3.x dropped RC4 from TLS entirely, so a single binary that
 // serves both must link the private OpenSSL 1.0.2 (built with weak ciphers).

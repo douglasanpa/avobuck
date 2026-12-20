@@ -74,7 +74,7 @@ to strangers needs a CA (EV) code-signing certificate. See the script comments.
 
 ## License
 
-**TODO** — choose a license before publishing (e.g. MIT, Apache-2.0, or GPL-3.0).
+[MIT](LICENSE) — free for everyone. Save good gear from the landfill and enjoy it. 🌱
 
 ## Disclaimer
 

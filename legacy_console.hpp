@@ -70,16 +70,16 @@ namespace fs = std::filesystem;
 // first: a certs/ folder in the current working directory (next to the launched
 // binary), per-host subfolder winning over a shared default; then the per-user
 // config dir. Shared by detect() and the viewer so both find the same cert.
-// The per-user config root (…/relay), platform-appropriate, or empty if unknown.
+// The per-user config root (…/avobuck), platform-appropriate, or empty if unknown.
 inline fs::path legacy_user_root() {
 #ifdef _WIN32
     auto p = _wgetenv(L"LOCALAPPDATA");
-    return (p && *p) ? fs::path(p) / "Relay" : fs::path();
+    return (p && *p) ? fs::path(p) / "Avobuck" : fs::path();
 #else
     const char* x = std::getenv("XDG_CONFIG_HOME");
     const char* h = std::getenv("HOME");
-    return (x && *x) ? fs::path(x) / "relay"
-         : (h && *h) ? fs::path(h) / ".config" / "relay" : fs::path();
+    return (x && *x) ? fs::path(x) / "avobuck"
+         : (h && *h) ? fs::path(h) / ".config" / "avobuck" : fs::path();
 #endif
 }
 

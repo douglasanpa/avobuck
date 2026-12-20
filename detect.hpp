@@ -1,5 +1,5 @@
 #pragma once
-// Decide which console family a host is, so Relay can pick the right client.
+// Decide which console family a host is, so avobuck can pick the right client.
 //   Web    - DSR x020/x030/8030 generation: HTTPS admin page, APCP on 2068,
 //            session tickets from a JNLP launch link.
 //   Legacy - DSR2161/dsrx16x/dsrx10 generation: no web page, AVSP login on

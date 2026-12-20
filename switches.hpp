@@ -9,12 +9,12 @@ namespace fs=std::filesystem;
 inline fs::path switch_path(){
 #ifdef _WIN32
     auto p=_wgetenv(L"LOCALAPPDATA");
-    if(p && *p)return fs::path(p)/"Relay"/"switches.tsv";
+    if(p && *p)return fs::path(p)/"Avobuck"/"switches.tsv";
 #else
     auto p=std::getenv("XDG_CONFIG_HOME");
-    if(p && *p)return fs::path(p)/"relay"/"switches.tsv";
+    if(p && *p)return fs::path(p)/"avobuck"/"switches.tsv";
     p=std::getenv("HOME");
-    if(p && *p)return fs::path(p)/".config"/"relay"/"switches.tsv";
+    if(p && *p)return fs::path(p)/".config"/"avobuck"/"switches.tsv";
 #endif
     return {};
 }
