@@ -1,0 +1,83 @@
+# avobuck 🥑🪙
+
+**Your Avocent, now worth a buck.**
+
+A small, native KVM-over-IP client for legacy **Avocent DSR** console switches — no Java,
+no DSView install, no browser plugin. It talks to the appliance directly, draws the remote
+screen, and lets you drive keyboard and mouse. Runs on Linux (GTK4) and Windows (a single
+static `.exe`).
+
+These boxes are excellent hardware that gets thrown out because the original management
+software is dead/abandoned. avobuck brings them back.
+
+## Supported hardware
+
+- **DSR2161-class** (legacy appliances with no web admin page) — e.g. DSR1021/2161/4160
+  and relatives, over the appliance's native management + video protocol.
+- **DSR8030-class** (newer appliances with a web admin page) — over the web/APCP path.
+
+The client auto-detects which family a host is and uses the right path.
+
+## Features
+
+- Live remote **video** with **keyboard + mouse** control (F12 toggles input capture).
+- **Target management**: list targets and attached IQ/SAM modules, rename targets,
+  view appliance/firmware info. Only what each generation actually supports is shown.
+- **Video enhancement** for the weak analog capture in these units: stack and/or sharpen
+  frames live from a toolbar button (`Off → Stack → Stack+Sharp → Sharpen → Avg`), so faint
+  console text becomes legible.
+- **Virtual media** (DSR8030-class): share an ISO read-only.
+- DPI-aware, crisp 1:1 display, frameless video window.
+
+## Build
+
+### Linux (GTK4)
+
+Dependencies: `gtk4`, `libcurl`, `libxml2`, and an OpenSSL that still provides the
+appliances' legacy ciphers (**RC4-MD5 / DES**) — OpenSSL **1.0.2**, or OpenSSL 3 with the
+**legacy provider** enabled.
+
+```sh
+make                 # -> ./avobuck
+```
+
+### Windows (cross-compile)
+
+Fully static `.exe` via MinGW-w64, using SChannel for `libcurl` (no OpenSSL runtime
+dependency) and a static OpenSSL 1.0.2 for the legacy ciphers. See the variables at the top
+of the `Makefile`, then:
+
+```sh
+make windows         # -> ./avobuck.exe
+```
+
+## Usage
+
+1. Launch avobuck, enter the appliance address, and **Detect**.
+2. Inspect and trust the appliance's key when prompted (verify it the first time).
+3. Sign in. A factory-reset appliance typically uses user **`Admin`** with a blank password.
+4. Pick a target and open it. Press **F12** to take keyboard/mouse control.
+
+### Configuration & identity
+
+Legacy appliances require a client certificate identity. avobuck looks for a `certs/`
+folder next to the binary (per-host subfolder, then a shared default), then your per-user
+config directory. Put the appliance identity material there; it is intentionally **not**
+bundled in this repository.
+
+## Signing the Windows build (optional)
+
+`scripts/sign-avobuck.ps1` self-signs `avobuck.exe` on Windows (PowerShell, no SDK), and
+`scripts/trust-avobuck.ps1` trusts it on a target machine. Self-signing clears the
+"unknown publisher" / SmartScreen prompts **on machines you control**; public distribution
+to strangers needs a CA (EV) code-signing certificate. See the script comments.
+
+## License
+
+**TODO** — choose a license before publishing (e.g. MIT, Apache-2.0, or GPL-3.0).
+
+## Disclaimer
+
+Not affiliated with, endorsed by, or supported by Avocent or Vertiv. "Avocent" and "DSR"
+are trademarks of their respective owners. Use only with hardware you own or are authorized
+to manage.

@@ -1,0 +1,21 @@
+# Build artifacts
+/avobuck
+/avobuck.exe
+*.o
+*.obj
+*.res
+/dist/
+/build/
+
+# Runtime identity / secrets — never commit
+certs/
+*.key
+*.pem
+*.pfx
+*.crt
+*.cer
+
+# Editor / OS cruft
+.DS_Store
+*.swp
+__pycache__/
