@@ -333,7 +333,9 @@ private:
                 depth=wd;mode=wm;overlay.configure(depth,mode);
                 if(!cfg.refresh_ms)refresh_ms=(depth>1?250u:0u);  // stacking needs fresh captures
             }
-            if(control.pending(0)){unsigned t;control.receive(t);} // drain status chatter
+            while(control.pending(0)){unsigned t;control.receive(t);} // drain ALL status: a
+            // half-drained control channel back-pressures the appliance, which then stops
+            // reading our input (mouse/keys) — fully draining keeps the duplex flowing.
             bool end=false;
             if(video.pending(input.capturing()?10:50)){
                 auto body=video.receive(type);
