@@ -25,6 +25,7 @@
 #endif
 #include <curl/curl.h>
 #include "controls.hpp"
+#include "identity.hpp"         // self-service client/system certificate generation
 #include "openssl_compat.hpp"   // relay_openssl_init() + 1.0.2 shims
 #include <openssl/ssl.h>
 #include <openssl/err.h>
@@ -109,6 +110,38 @@ inline std::pair<string, string> legacy_identity(const string& host, const char*
 inline fs::path legacy_dir(const string& host) {
     auto id = legacy_identity(host, "client");
     return id.first.empty() ? fs::path() : fs::path(id.first).parent_path();
+}
+
+// Self-service identity: on first use, mint a client (CN=Relay) and a system
+// (DSView "System") certificate into the per-user config dir if none is found
+// anywhere legacy_identity() looks. Nothing secret ships — the appliance accepts
+// these because, in Trust-All mode, it authenticates on the certificate identity,
+// not on a real CA secret. Idempotent; a no-op once the certs exist.
+inline void legacy_ensure_identities(const string& host) {
+    // Prefer the portable layout: a certs/ folder next to the binary, so an unzipped
+    // bundle stays self-contained and movable. Fall back to the per-user config dir
+    // only if that isn't writable (e.g. installed somewhere read-only).
+    std::vector<fs::path> targets = { fs::path("certs") };
+    if (fs::path r = legacy_user_root(); !r.empty()) targets.push_back(r);
+    auto mint = [&](const char* base, ident::Identity (*make)()) {
+        if (!legacy_identity(host, base).first.empty()) return;   // already have one; never overwrite
+        for (const fs::path& dir : targets) {
+            std::error_code ec; fs::create_directories(dir, ec);
+            fs::path crt = dir / (string(base) + ".crt"), key = dir / (string(base) + ".key");
+            try {
+                ident::Identity id = make();
+                ident::write_pem(id, crt.string(), key.string());
+#ifndef _WIN32
+                std::error_code pe; fs::permissions(key, fs::perms::owner_read | fs::perms::owner_write, pe);
+#endif
+                return;                               // generated successfully
+            } catch (const std::exception&) { /* not writable here; try the next location */ }
+        }
+        throw std::runtime_error("Could not create a local '" + string(base) +
+                                 "' identity (no writable certs/ folder or config dir)");
+    };
+    mint("client", ident::make_client);
+    mint("system", ident::make_system);
 }
 
 // One AVSP socket (login channel over TLS, or plaintext video channel), exposing

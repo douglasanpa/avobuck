@@ -18,7 +18,8 @@ inline LegacyConfig legacy_config(const string& host, const string& pin, const s
     LegacyConfig c;
     c.pin = pin; c.user = user; c.password = password;
     c.port = port; c.cascade = cascade; c.accumulate = accumulate; c.blend = blend;
-    auto id = legacy_identity(host, "client");       // enrolled video/KVM identity
+    legacy_ensure_identities(host);                  // self-generate on first use
+    auto id = legacy_identity(host, "client");       // video/KVM identity
     if (!id.first.empty()) { c.cert = id.first; c.key = id.second; }
     return c;
 }
@@ -32,9 +33,10 @@ struct LegacyData {
 };
 inline LegacyData legacy_fetch(const string& host, const string& pin, const string& user,
                                const string& password, std::atomic<bool>& cancel) {
+    legacy_ensure_identities(host);                  // self-generate on first use
     auto id = legacy_identity(host, "system");
     if (id.first.empty())
-        throw std::runtime_error("Management certificate not found (expected certs/system.crt + .key next to Relay)");
+        throw std::runtime_error("Management certificate not found and could not be created");
     LegacyManagement m(host, id.first, id.second, user, password, pin, cancel);
     LegacyData d;
     d.appliance = m.appliance();
@@ -61,9 +63,10 @@ inline LegacyData legacy_fetch(const string& host, const string& pin, const stri
 inline void legacy_rename(const string& host, const string& pin, const string& user,
                           const string& password, int index, const string& name,
                           std::atomic<bool>& cancel) {
+    legacy_ensure_identities(host);                  // self-generate on first use
     auto id = legacy_identity(host, "system");
     if (id.first.empty())
-        throw std::runtime_error("Management certificate not found (certs/system.crt)");
+        throw std::runtime_error("Management certificate not found and could not be created");
     LegacyManagement m(host, id.first, id.second, user, password, pin, cancel);
     m.rename(index, name);
 }

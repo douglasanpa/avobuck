@@ -58,12 +58,30 @@ make windows         # -> ./avobuck.exe
 3. Sign in. A factory-reset appliance typically uses user **`Admin`** with a blank password.
 4. Pick a target and open it. Press **F12** to take keyboard/mouse control.
 
-### Configuration & identity
+### Appliance setup — the one thing you must do (DSR2161-class)
 
-Legacy appliances require a client certificate identity. avobuck looks for a `certs/`
-folder next to the binary (per-host subfolder, then a shared default), then your per-user
-config directory. Put the appliance identity material there; it is intentionally **not**
-bundled in this repository.
+There's no DSView anymore, so the appliance has to be willing to accept avobuck's own
+identity instead of a DSView-issued one. That means the switch must be in **Trust All**
+mode, not **Secure** mode. A factory / never-managed unit is usually already like this; if
+yours was previously managed by DSView, reset it from the **serial console** (9600 8N1) —
+**Main Menu → Security Configuration**:
+
+1. **Reset Certificates → YES** (clears the old DSView enrollment)
+2. **Secure Mode → Disabled**
+
+In Secure mode the appliance only trusts certificates a real DSView server enrolled, so it
+refuses avobuck (and everything else). Trust All makes it accept avobuck's self-generated
+identity. This is a one-time setting on the appliance; avobuck needs no enrollment, no
+DSView, and ships no keys. (8030-class web appliances don't need this step.)
+
+### Identity — automatic
+
+On first connection avobuck mints its own certificates — a `client` identity for video/KVM
+and a `system` identity for management — into a `certs/` folder next to the binary (falling
+back to your per-user config dir if that's read-only). Nothing to install, nothing secret,
+and it never overwrites certs you placed there yourself. To supply your own instead, drop
+`client.{crt,key}` / `system.{crt,key}` into `certs/` (a per-host subfolder wins over the
+shared default) before you connect.
 
 ## Signing the Windows build (optional)
 
