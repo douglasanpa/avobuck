@@ -2,7 +2,7 @@
 
 **Your Avocent, now worth a buck.**
 
-A small, native KVM-over-IP client for legacy **Avocent DSR** console switches — no Java,
+A small, native KVM-over-IP client for legacy **Avocent DSR** KVM switches — no Java,
 no DSView install, no browser plugin. It talks to the appliance directly, draws the remote
 screen, and lets you drive keyboard and mouse. Runs on Linux (GTK4) and Windows (a single
 static `.exe`).
