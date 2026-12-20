@@ -31,11 +31,12 @@ inline Detected detect(const string& host) {
         return d;
     } catch (const std::exception& web_error) {
         try {
+            legacy_ensure_identities(host);   // first use: mint the client identity the probe needs
             auto dir = legacy_dir(host);
             LegacyConfig cfg;
             if (!dir.empty()) { cfg.cert = (dir / "client.crt").string(); cfg.key = (dir / "client.key").string(); }
             if (cfg.cert.empty())
-                throw std::runtime_error("needs the enrolled client certificate in ./certs (see BUILD.md)");
+                throw std::runtime_error("could not obtain a client certificate for the legacy probe");
             std::atomic<bool> cancelled{false};
             LegacyLink probe(host, cfg, cancelled, true);   // RC4-MD5 TLS to 2068, presents the cert
             return {Family::Legacy, "DSR2161-class", probe.key};
