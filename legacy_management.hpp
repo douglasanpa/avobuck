@@ -1,8 +1,8 @@
 #pragma once
 // Management data layer for the DSR2161-class (legacy / no-web) appliance, built on
 // the ASMP client. This is the legacy equivalent of the 8030's management.hpp — but
-// it only surfaces what firmware 3.0.1.0 actually exposes (see HANDOFF.md
-// "Management surface"): the target/server list, the attached IQ modules, and
+// it only surfaces what firmware 3.0.1.0 actually exposes: the target/server
+// list, the attached IQ modules, and
 // read-only appliance/firmware info. Local users and virtual media are NOT exposed
 // on this generation and are deliberately absent here so the UI can hide them.
 #include "asmp.hpp"

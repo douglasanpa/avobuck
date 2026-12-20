@@ -7,7 +7,7 @@
 //   upgrade the SAME socket to legacy RC4-MD5 TLS with the enrolled client cert ->
 //   LOGIN(cmd 1, Admin/blank) -> SNMP-style GET(16)/GETNEXT(17)/SET(18) over TLS.
 // Payloads are Avocent's AIDP varbinds (OID element [06] + typed value element).
-// Proven live against firmware 3.0.1.0 (see HANDOFF.md "Management surface").
+// Proven live against firmware 3.0.1.0.
 //
 // Sockets are opened exactly like console.hpp / legacy_console.hpp: libcurl makes the
 // connection (CONNECT_ONLY) and owns the fd, so DNS/connect/timeouts/WSAStartup are

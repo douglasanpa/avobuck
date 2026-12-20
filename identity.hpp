@@ -15,7 +15,7 @@
 //              -> generated per appliance during ADSAP2 enrollment only
 //
 // The appliance ignores certificate validity dates (it has no clock), so we use a
-// wide window. See HANDOFF-2161-CERT.md (dev tree) for the reverse-engineering.
+// wide window.
 
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
