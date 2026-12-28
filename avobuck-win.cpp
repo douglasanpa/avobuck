@@ -339,7 +339,7 @@ void saved_list(){
 }
 INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_INITDIALOG){
-        window=d;SetWindowTextW(window,L"Avobuck | 2162DS - RCS 8");saved_list();
+        window=d;SetWindowTextW(window,L"Avobuck | 2162DS - RCS 9");saved_list();
         fill_pages();
         ListView_SetExtendedListViewStyle(GetDlgItem(d,17),LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
         controls();status("Enter switch address, inspect its key and verify before signing in.");

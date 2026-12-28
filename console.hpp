@@ -214,6 +214,20 @@ public:
 inline std::shared_ptr<Picture> decode_video(Dvc& decoder,unsigned type,const Bytes& body){
     return decoder.accept(body,type&0xff);
 }
+// Diagnose only public framing and the defined status field. Never log payloads.
+inline void check_console_reply(unsigned type,const Bytes& result){
+    if(type!=0x8300){
+        std::ostringstream message;
+        message<<"Unexpected console reply 0x"<<std::hex<<type<<std::dec
+               <<" ("<<result.size()<<" body bytes)";
+        throw std::runtime_error(message.str());
+    }
+    if(result.size()<8)
+        throw std::runtime_error("Short console reply ("+std::to_string(result.size())+" body bytes)");
+    if(result[0])
+        throw std::runtime_error("Switch declined session (status "+std::to_string(unsigned(result[0]))+
+                                 ", "+std::to_string(result.size())+" body bytes)");
+}
 class Viewer {
     std::atomic<bool> leaving{false},ready{false},vm{false};
     std::atomic<unsigned> enhDepth_{1};                 // live frame-stack depth (1 = off)
@@ -249,7 +263,7 @@ private:
         if(RAND_bytes(&hello[212],4)!=1)throw std::runtime_error("Random generator error");
         control.send_bytes(hello);unsigned type=0;
         auto result=control.receive(type,35);
-        if(type!=0x8300||result.size()<8||result[0])throw std::runtime_error("Switch declined the session. Refresh the target list.");
+        check_console_reply(type,result);
         if(result[3]&1)throw std::runtime_error("Unsupported single-channel mode");
         bool secure=result[3]&2;
         Channel video(address,true,secure,stop,false,t.dell);

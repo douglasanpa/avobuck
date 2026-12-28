@@ -7,6 +7,15 @@ int main(){
     if(curl_global_init(CURL_GLOBAL_DEFAULT)!=CURLE_OK)return 1;
     dsr::Session s("switch.example","sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
     s.dell=true;
+    dsr::check_console_reply(0x8300,dsr::Bytes(8));
+    auto rejects=[](unsigned type,dsr::Bytes data,const std::string& expected){
+        try{dsr::check_console_reply(type,data);}
+        catch(const std::runtime_error& e){return std::string(e.what()).find(expected)!=std::string::npos;}
+        return false;
+    };
+    assert(rejects(0x8100,{},"0x8100"));
+    assert(rejects(0x8300,{},"Short"));
+    assert(rejects(0x8300,dsr::Bytes(8,2),"status 2"));
     const std::string desc="<jnlp><application-desc><argument>user=test</argument>"
         "<argument>password=demo</argument>"
         "<argument>path=p:1,r:example,c:0</argument></application-desc></jnlp>";
