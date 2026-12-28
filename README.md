@@ -35,7 +35,13 @@ frontend uses the same client code but has not been tested on this model.
 3. Select **Servers** and refresh to see current interface types and states.
 4. **Open console** is experimental. Only a unique idle target connected to
    a single direct port is eligible. The client checks the module against
-   the current connection table. Video and input have not been verified.
+   the current connection table. The console request includes the six
+   octets of the matched EID. The test switch accepted this request and
+   established both connections on TCP 2068. The client requests DVC15
+   for this session only. Short 12-byte non-DVC notifications (0x85) are
+   handled while waiting for a picture. Video and input remain unverified.
+   Idle means the USB SIP has power and no active session. No Power refers
+   to the SIP. Neither confirms the operating system or host power state.
    The Dell client allows up to 1.5 seconds after the APCP reply before
    starting TLS. This allowed the client to read the console public key
    on the test unit. Verify that key independently before accepting it.

@@ -7,6 +7,15 @@ int main(){
     if(curl_global_init(CURL_GLOBAL_DEFAULT)!=CURLE_OK)return 1;
     dsr::Session s("switch.example","sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
     s.dell=true;
+    assert(dsr::dell_video_notice(0x85,dsr::Bytes(12)));
+    assert(!dsr::dell_video_notice(0x85,dsr::Bytes(11)));
+    assert(!dsr::dell_video_notice(0x81,dsr::Bytes(12)));
+    assert(!dsr::dell_video_notice(0x85,{0xde,0xad,0xbe,0xef,0,0,0,0,0,0,0,0}));
+    dsr::Dvc decoder;
+    const dsr::Bytes frame{0xde,0xad,0xbe,0xef,0,1,0,2,3,0,0,0,0xfc,0x00,0x21};
+    auto pic=dsr::decode_video(decoder,0x81,frame);
+    assert(pic && pic->width==2 && pic->height==1 && pic->pixels[0]==0xfff80000u
+           && pic->pixels[0]==pic->pixels[1]);
     dsr::check_console_reply(0x8300,dsr::Bytes(8));
     auto rejects=[](unsigned type,dsr::Bytes data,const std::string& expected){
         try{dsr::check_console_reply(type,data);}
@@ -18,8 +27,16 @@ int main(){
     assert(rejects(0x8300,dsr::Bytes(8,2),"status 2"));
     const std::string desc="<jnlp><application-desc><argument>user=test</argument>"
         "<argument>password=demo</argument>"
-        "<argument>path=p:1,r:example,c:0</argument></application-desc></jnlp>";
-    assert(dsr::ticket(desc,1,"example").dell);
+        "<argument>path=p:1,r:520255-0346DC,c:0</argument></application-desc></jnlp>";
+    const auto dell=dsr::ticket(desc,1,"520255-0346DC");
+    const std::array<unsigned char,6> expected{{0x52,0x02,0x55,0x03,0x46,0xdc}};
+    assert(dell.dell && dell.eid==expected);
+    assert(dsr::dell_eid("520255-0346dc")==expected);
+    for(auto bad:{"000000-000000","520255-0346DG","5202550346DC"}){
+        try{dsr::dell_eid(bad);return 4;}catch(const std::runtime_error&){}
+    }
+    try{dsr::ticket(desc,1,"520255-000001");return 5;}catch(const std::runtime_error&){}
+    try{dsr::ticket(desc,2,"520255-0346DC");return 6;}catch(const std::runtime_error&){}
     assert(!dsr::ticket(desc).dell);
     assert(s.local_path("https://switch.example/login.php")=="/login.php");
     assert(s.local_path("targets.php")=="/targets.php");

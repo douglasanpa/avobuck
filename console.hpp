@@ -56,7 +56,18 @@ struct Ticket {
     string user,token;
     unsigned port=0,channel=0;
     bool dell=false;
+    std::array<unsigned char,6> eid{};
 };
+inline std::array<unsigned char,6> dell_eid(const string& module){
+    if(!std::regex_match(module,std::regex("[0-9a-fA-F]{6}-[0-9a-fA-F]{6}")))
+        throw std::runtime_error("Unsupported Dell module ID");
+    const string hex=module.substr(0,6)+module.substr(7);
+    std::array<unsigned char,6> bytes{};
+    for(size_t i=0;i<bytes.size();++i)
+        bytes[i]=static_cast<unsigned char>(std::stoul(hex.substr(i*2,2),nullptr,16));
+    if(bytes==std::array<unsigned char,6>{})throw std::runtime_error("Missing Dell module ID");
+    return bytes;
+}
 inline Ticket ticket(string xml,unsigned physical=0,const string& module={}){
     xml.erase(0,xml.find_first_not_of(" \t\r\n"));
     if(xml.find("<!DOCTYPE")!=string::npos)throw std::runtime_error("Unexpected descriptor");
@@ -86,6 +97,7 @@ inline Ticket ticket(string xml,unsigned physical=0,const string& module={}){
             throw std::runtime_error("Dell target port changed. Refresh and retry.");
     }
     Ticket t{args["user"],args["password"],physical?physical:number(path["p"]),number(path["c"]),physical!=0};
+    if(t.dell)t.eid=dell_eid(module);
     if(!t.port||t.user.empty()||t.user.size()>96||t.token.empty()||t.token.size()>96)
         throw std::runtime_error("Invalid console ticket");
     return t;
@@ -210,6 +222,12 @@ public:
         send_bytes(data);
     }
 };
+// The Dell sends these short non-frame messages while no picture is available.
+// Do not infer server power state from them or pass them to the DVC decoder.
+inline bool dell_video_notice(unsigned type,const Bytes& body){
+    return (type&255)==0x85 && body.size()==12 &&
+           !(be16(body.data())==0xdead && be16(body.data()+2)==0xbeef);
+}
 // On the video socket only byte 5 selects the codec. Byte 4 varies by target.
 inline std::shared_ptr<Picture> decode_video(Dvc& decoder,unsigned type,const Bytes& body){
     return decoder.accept(body,type&0xff);
@@ -259,6 +277,8 @@ private:
         Bytes hello(216);std::copy_n("BEEF",4,hello.data());hello[4]=1;hello[7]=216;
         hello[8]=t.user.size();std::copy(t.user.begin(),t.user.end(),hello.begin()+9);
         hello[105]=t.token.size();std::copy(t.token.begin(),t.token.end(),hello.begin()+106);
+        // Experimental Dell layout: six EID octets then two reserved bytes.
+        if(t.dell)std::copy(t.eid.begin(),t.eid.end(),hello.begin()+202);
         hello[210]=t.port;hello[211]=t.channel;
         if(RAND_bytes(&hello[212],4)!=1)throw std::runtime_error("Random generator error");
         control.send_bytes(hello);unsigned type=0;
@@ -274,14 +294,18 @@ private:
         video.send_bytes(init);
         auto ack=video.receive(type);
         if(type!=132||ack.size()!=8||ack[0])throw std::runtime_error("Video connection declined");
-        control.control(1024);control.control(516);control.control(1027,3);
+        control.control(1024);control.control(516);
+        // Dell DVC15, current session only (do not save the color preference).
+        if(t.dell)control.control(1027,15,0x0100);
+        else control.control(1027,3);
         control.control(768);control.control(770,1024,768);
+        if(t.dell)control.control(769);
         // Frame stacking for the conservative capture ADC; depth/mode live-adjustable.
         Accumulator overlay(1,Accumulator::Add);
         unsigned depth=1;Accumulator::Mode mode=Accumulator::Add;
         auto tick=Clock::now(),confirm=tick,refresh=tick;
         unsigned refresh_ms=0;
-        unsigned packets=0,frames=0;
+        unsigned packets=0,frames=0,notifications=0;
         Dvc decoder;
         report("Connected. Waiting for video...");
         while(!stop){
@@ -302,7 +326,10 @@ private:
             if(video.pending(input.capturing()?10:50)){
                 auto body=video.receive(type);
                 ++packets;
-                if(auto image=decode_video(decoder,type,body)){
+                if(t.dell && dell_video_notice(type,body)){
+                    if(!frames)report("Connected. Waiting for video. Server power unknown.");
+                    if(!notifications++)control.control(769);
+                }else if(auto image=decode_video(decoder,type,body)){
                     bool sharp=enhSharp_.load();
                     auto shown=overlay.blend(image);
                     if(sharp)shown=sharpen(shown);
