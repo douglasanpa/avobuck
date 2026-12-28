@@ -368,6 +368,11 @@ INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
     if(id==11){
         host=text(d,10);pin.clear();put(d,15,"");
         job("Detecting console...",[]{auto d=dsr::detect(host);family=d.family;model=d.model;pin=d.pin;},[]{
+            if(family==Family::DellRcs){
+                for(int id:{12,13,14})enable(window,id,false);
+                status(dell_status);
+                return;
+            }
             put(window,15,pin);status(model+" detected ("+(family==Family::Legacy?"legacy AVSP":"web / APCP")+
                 "). Verify this key with a trusted copy before signing in.");
         });

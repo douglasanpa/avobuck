@@ -24,6 +24,16 @@ No install, no dependencies — just unzip and run.
 Unzip and launch `avobuck.exe` (Windows) or the `Avobuck` script (Linux). A `.sha256` for each
 zip is attached to the release if you want to verify the download.
 
+## Dell 2162DS (experimental detection only)
+
+On application firmware 2.4.0.25463, the Dell RCS web UI uses a PHP login page.
+Detect KVM recognizes the public page after the DSR web check fails. This
+identifies a product label only. It does not verify the server identity.
+No Dell credentials are requested or submitted. Target enumeration, video
+and input for this model are pending. Leave appliance security settings intact.
+
+Run the offline checks with `c++ -std=c++17 test_title.cpp -o test_title && ./test_title`.
+
 ## Supported hardware
 
 Avobuck is targeting the following devices. Development done on DSR2161 and DSR8030 but other units likely to work, though not tested.  

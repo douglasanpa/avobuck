@@ -367,6 +367,7 @@ void login(){
     button(card,"Detect KVM",[=]{
         host=value(address);clear(controls);
         run("Detecting console…",[]{auto d=dsr::detect(host);family=d.family;model=d.model;pin=d.pin;},[=]{
+            if(family==Family::DellRcs){label(controls,dell_status,"caption");return;}
             bool legacy=family==Family::Legacy;
             label(controls,model+" detected ("+(legacy?"legacy AVSP":"web / APCP")+
                 "). Verify this key against a trusted copy before signing in.","caption");
