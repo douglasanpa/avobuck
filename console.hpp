@@ -107,6 +107,9 @@ class Channel {
     }
     void wait(bool writing,Clock::time_point until){
         while(Clock::now()<until)if(ready(writing,150))return;
+        if(tls && !writing && !SSL_is_init_finished(tls.get()) &&
+           BIO_number_written(SSL_get_wbio(tls.get())) && !BIO_number_read(SSL_get_rbio(tls.get())))
+            throw std::runtime_error("Console TLS timeout on port 2068: no reply to ClientHello");
         throw std::runtime_error(string("Console timeout: ")+stage+(writing?" (send)":" (receive)"));
     }
     void io(unsigned char* p,size_t size,bool writing,int seconds){
@@ -116,7 +119,7 @@ class Channel {
             if(!tls){
                 wait(writing,limit);
                 int n=writing?send(fd,(const char*)p,int(size),0):recv(fd,(char*)p,int(size),0);
-                if(n<=0)throw std::runtime_error("Console connection closed");
+                if(n<=0)throw std::runtime_error(string("Console connection closed during ")+stage);
                 p+=n;size-=n;
             }else{
                 ERR_clear_error();

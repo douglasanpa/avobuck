@@ -320,18 +320,13 @@ void open_selected(bool media=false){
     auto saved=known(true);
     if(saved.count(host)){begin_view(target,saved.at(host));return;}
     auto key=std::make_shared<string>();
-    auto pending=std::make_shared<Ticket>();
-    job("Verifying target and console key...",[key,target,pending]{
-        if(client->dell)*pending=open_target(*client,target);
-        *key=probe_console(host);
-    },[key,target,pending]{
+    job("Verifying console key...",[key]{*key=probe_console(host);},[key,target]{
         auto note="Trust the console key on "+host+"? Verify before opening.\n\n"+*key+
             "\n\nInput is off until you enable Control. The switch may transmit video unencrypted.";
         status("Waiting for console approval.");
         if(MessageBoxW(window,wide(note).c_str(),L"Avobuck console",MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)==IDYES){
             if(!remember(host,*key,true)){status("Could not save console key.");return;}
-            if(client->dell)open_view_window(target,*key,pending);
-            else begin_view(target,*key);
+            begin_view(target,*key);
         }else status("Cancelled.");
     });
 }
@@ -344,7 +339,7 @@ void saved_list(){
 }
 INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_INITDIALOG){
-        window=d;SetWindowTextW(window,L"Avobuck | 2162DS - RCS 6");saved_list();
+        window=d;SetWindowTextW(window,L"Avobuck | 2162DS - RCS 7");saved_list();
         fill_pages();
         ListView_SetExtendedListViewStyle(GetDlgItem(d,17),LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
         controls();status("Enter switch address, inspect its key and verify before signing in.");

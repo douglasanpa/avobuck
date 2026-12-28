@@ -251,11 +251,7 @@ void open_server(string name){
     auto saved=known(true);
     if(saved.count(host)){launch_view(name,saved.at(host));return;}
     auto key=std::make_shared<string>();
-    auto pending=std::make_shared<Ticket>();
-    run("Verifying target and console key…",[key,name,pending]{
-        if(session->dell)*pending=open_target(*session,name);
-        *key=probe_console(host);
-    },[=]{
+    run("Verifying console key…",[key]{*key=probe_console(host);},[=]{
         clear(mainbox);
         label(mainbox,"Verify the console key","title");
         label(mainbox,host+"  /  "+name,"heading");
@@ -263,8 +259,7 @@ void open_server(string name){
         label(mainbox,"The console has a separate key. Verify it before continuing. The switch may send unencrypted video.","muted");
         button(mainbox,"Save key and view console",[=]{
             if(!remember(host,*key,true)){message("Could not save console key.");return;}
-            if(session->dell)open_window(name,*key,pending);
-            else launch_view(name,*key);
+            launch_view(name,*key);
         },"accent");
         button(mainbox,"Cancel",[]{show(current);});
     });
