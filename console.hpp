@@ -6,6 +6,7 @@
 #include <sys/select.h>
 #endif
 #include "switches.hpp"
+#include "dell_targets.hpp"
 #include "controls.hpp"
 #include "media.hpp"
 #include "openssl_compat.hpp"
@@ -55,7 +56,7 @@ struct Ticket {
     string user,token;
     unsigned port=0,channel=0;
 };
-inline Ticket ticket(string xml){
+inline Ticket ticket(string xml,unsigned physical=0,const string& module={}){
     xml.erase(0,xml.find_first_not_of(" \t\r\n"));
     if(xml.find("<!DOCTYPE")!=string::npos)throw std::runtime_error("Unexpected descriptor");
     std::unique_ptr<xmlDoc,decltype(&xmlFreeDoc)> doc(xmlReadMemory(xml.data(),xml.size(),nullptr,nullptr,
@@ -77,7 +78,13 @@ inline Ticket ticket(string xml){
         if(!std::regex_match(s,std::regex("[0-9]{1,3}"))||std::stoi(s)>255)throw std::runtime_error("Unsupported console path");
         return unsigned(std::stoi(s));
     };
-    Ticket t{args["user"],args["password"],number(path["p"]),number(path["c"])};
+    if(physical){
+        if(module.empty() || path["r"]!=module)
+            throw std::runtime_error("Dell interface module does not match the selected connection.");
+        if(!path["p"].empty()&&number(path["p"])!=physical)
+            throw std::runtime_error("Dell target port changed. Refresh and retry.");
+    }
+    Ticket t{args["user"],args["password"],physical?physical:number(path["p"]),number(path["c"])};
     if(!t.port||t.user.empty()||t.user.size()>96||t.token.empty()||t.token.size()>96)
         throw std::runtime_error("Invalid console ticket");
     return t;
@@ -89,6 +96,7 @@ class Channel {
     std::unique_ptr<SSL,decltype(&SSL_free)> tls{nullptr,SSL_free};
     curl_socket_t fd=CURL_SOCKET_BAD;
     std::atomic<bool>& stop;
+    const char* stage="initial APCP exchange";
     bool ready(bool writing,int ms){
         if(stop)throw std::runtime_error("Closed");
         fd_set set;FD_ZERO(&set);FD_SET(fd,&set);
@@ -99,7 +107,7 @@ class Channel {
     }
     void wait(bool writing,Clock::time_point until){
         while(Clock::now()<until)if(ready(writing,150))return;
-        throw std::runtime_error("Console timed out");
+        throw std::runtime_error(string("Console timeout: ")+stage+(writing?" (send)":" (receive)"));
     }
     void io(unsigned char* p,size_t size,bool writing,int seconds){
         auto limit=Clock::now()+std::chrono::seconds(seconds);
@@ -149,6 +157,7 @@ public:
             secure=caps==4;
         }
         if(!secure)return;
+        stage="TLS handshake";
         ctx.reset(SSL_CTX_new(TLS_client_method()));
         if(!ctx||!SSL_CTX_set_min_proto_version(ctx.get(),TLS1_2_VERSION)||
            !SSL_CTX_set_max_proto_version(ctx.get(),TLS1_2_VERSION)||
@@ -162,6 +171,7 @@ public:
             if(e!=SSL_ERROR_WANT_READ && e!=SSL_ERROR_WANT_WRITE)throw std::runtime_error("DSR TLS negotiation failed");
             wait(e==SSL_ERROR_WANT_WRITE,until);
         }
+        stage="console data";
         X509* cert=SSL_get0_peer_certificate(tls.get());
         unsigned char digest[32],out[45];unsigned len=0;
         unsigned char* der=nullptr;
@@ -318,6 +328,12 @@ inline string probe_console(const string& address){
     return Channel(address,false,true,cancel).key;
 }
 inline Ticket open_target(Session& client,const string& name){
+    if(client.dell){
+        auto target=dell_select(client.dell_page("/target-table.php?showports=no&filter=&id=1&colcnt=4"),name);
+        auto conn=dell_connection(client.dell_page("/connections-table.php?id=1&colcnt=2"),name);
+        auto descriptor=client.dell_page("/session_launch.php?action=connect&sessionType=kvmLaunch&targetId="+target.number+"&browserType=64bit");
+        return ticket(std::move(descriptor),conn.first,conn.second);
+    }
     auto html=client.read(views.at("targets").page);
     return ticket(client.request(launch_link(html,name,client.id)));
 }

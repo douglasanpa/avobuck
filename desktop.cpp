@@ -104,7 +104,8 @@ Rows split(const string& body){
 }
 void load(string key){
     string data;
-    if(key=="kvm"||key=="vm")data=settings(session->read("settings-"+key),key=="vm");
+    if(session->dell)data=dell_rows(*session);
+    else if(key=="kvm"||key=="vm")data=settings(session->read("settings-"+key),key=="vm");
     else {
         View view=key=="power"?View{"view-spcs",0,8}:views.at(key);
         data=parse_rows(session->read(view.page),view);
@@ -246,10 +247,15 @@ void console_closed(){
     if(!busy&&(current=="targets"||current=="home"))show(current,true);
 }
 void open_server(string name){
+
     auto saved=known(true);
     if(saved.count(host)){launch_view(name,saved.at(host));return;}
     auto key=std::make_shared<string>();
-    run("Inspecting console key…",[key]{*key=probe_console(host);},[=]{
+    auto pending=std::make_shared<Ticket>();
+    run("Verifying target and console key…",[key,name,pending]{
+        if(session->dell)*pending=open_target(*session,name);
+        *key=probe_console(host);
+    },[=]{
         clear(mainbox);
         label(mainbox,"Verify the console key","title");
         label(mainbox,host+"  /  "+name,"heading");
@@ -257,7 +263,8 @@ void open_server(string name){
         label(mainbox,"The console has a separate key. Verify it before continuing. The switch may send unencrypted video.","muted");
         button(mainbox,"Save key and view console",[=]{
             if(!remember(host,*key,true)){message("Could not save console key.");return;}
-            launch_view(name,*key);
+            if(session->dell)open_window(name,*key,pending);
+            else launch_view(name,*key);
         },"accent");
         button(mainbox,"Cancel",[]{show(current);});
     });
@@ -281,7 +288,7 @@ void table(GtkWidget* parent,string cols,const Rows& rows,bool accounts=false){
             auto b=button(nullptr,screens.count(items[0])?"Show console":"View console",[name=items[0]]{open_server(name);},"accent");
             gtk_grid_attach(GTK_GRID(grid),b,headers.size(),n,1,1);
         }
-        if(n>0 && cols.find("Target\tInterface")==0 && !items.empty() && screens.count(items[0])){
+        if(n>0 && (!session || !session->dell) && cols.find("Target\tInterface")==0 && !items.empty() && screens.count(items[0])){
             auto cd=gtk_menu_button_new();
             gtk_menu_button_set_label(GTK_MENU_BUTTON(cd),"Virtual CD");
             auto popup=gtk_popover_new();
@@ -349,9 +356,9 @@ void connected(){
     remember(host,pin);
     clear(nav);
     label(nav,"AVOBUCK","brand");label(nav,host,"sub");
-    for(auto p:panels)button(nav,p.title,[p]{show(p.id);});
+    for(auto p:panels)if(!session->dell||string(p.id)=="targets")button(nav,p.title,[p]{show(p.id);});
     button(nav,"Sign out",[]{if(!screens.empty()){message("Close the consoles first.");return;}run("Signing out…",[]{session.reset();},login);});
-    render("home");
+    render(session->dell?"targets":"home");
 }
 void login(){
     clear(nav);clear(mainbox);cache.clear();pin.clear();
@@ -367,9 +374,9 @@ void login(){
     button(card,"Detect KVM",[=]{
         host=value(address);clear(controls);
         run("Detecting console…",[]{auto d=dsr::detect(host);family=d.family;model=d.model;pin=d.pin;},[=]{
-            if(family==Family::DellRcs){label(controls,dell_status,"caption");return;}
+
             bool legacy=family==Family::Legacy;
-            label(controls,model+" detected ("+(legacy?"legacy AVSP":"web / APCP")+
+            label(controls,model+" detected ("+(legacy?"legacy AVSP":family==Family::DellRcs?"Dell RCS":"web / APCP")+
                 "). Verify this key against a trusted copy before signing in.","caption");
             gtk_label_set_selectable(GTK_LABEL(label(controls,pin.c_str(),"cell")),TRUE);
             auto name=entry(controls,"Username",false,legacy?legacyUser:user);
@@ -388,6 +395,8 @@ void login(){
                 gtk_editable_set_text(GTK_EDITABLE(pass),"");
                 run("Signing in and reading servers…",[pw]{
                     session=std::make_unique<Session>(host,pin);
+                    session->dell=family==Family::DellRcs;
+                    if(session->dell && known().count(host) && known().at(host)!=pin){session.reset();throw std::runtime_error("Saved server key changed.");}
                     try {session->login(user,pw);load("targets");}catch(...){session.reset();throw;}
                 },connected);
             },"accent");

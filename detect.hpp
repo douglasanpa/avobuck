@@ -9,17 +9,17 @@
 #include "legacy_console.hpp"   // LegacyLink / LegacyConfig / legacy_dir
 #include <atomic>
 #include "switch_title.hpp"
+#include "dell_targets.hpp"
 
 namespace dsr {
 enum class Family { Web, Legacy, DellRcs };
-inline constexpr char dell_status[] =
-    "Dell 2162DS detected (RCS web interface). Detection only; login and video not supported yet.";
 
 // Public product label only. Never use the response as a trust decision,
 // a session, or a source of credentials. Do not follow external redirects.
-inline bool is_dell_rcs(const string& host) {
+inline bool is_dell_rcs(const string& host, string* key=nullptr) {
     Session page(host, "sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
     page.set(CURLOPT_PINNEDPUBLICKEY, static_cast<const char*>(nullptr));
+    page.set(CURLOPT_CERTINFO,1L);
     const string url = "https://" + host + "/login.php";
     string body;
     page.set(CURLOPT_URL, url.c_str());
@@ -35,7 +35,9 @@ inline bool is_dell_rcs(const string& host) {
     // HTTP/1.0 firmware may close a complete public HTML page without close_notify.
     const bool eof = rc == CURLE_RECV_ERROR && length == -1 &&
         string(diag).find("missing close_notify") != string::npos;
-    return (rc == CURLE_OK || eof) && http == 200 && dell_login_page(body);
+    if (!(rc == CURLE_OK || eof) || http != 200 || !dell_login_page(body)) return false;
+    if(key) *key=public_key(page);
+    return true;
 }
 struct Detected {
     Family family = Family::Web;
@@ -57,7 +59,8 @@ inline Detected detect(const string& host) {
         return d;
     } catch (const std::exception& web_error) {
         try {
-            if (is_dell_rcs(host)) return {Family::DellRcs, "2162DS", {}};
+            string key;
+            if (is_dell_rcs(host,&key)) return {Family::DellRcs, "2162DS", key};
         } catch (const std::runtime_error&) {
             // The optional web interface may be unavailable on legacy switches.
         }

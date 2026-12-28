@@ -1,6 +1,7 @@
 #pragma once
 #include <curl/curl.h>
 #include "management.hpp"
+#include "switch_title.hpp"
 #include <iostream>
 #include <map>
 #include <memory>
@@ -74,7 +75,10 @@ struct Session {
         if (status != 200) throw std::runtime_error("Unexpected HTTP response");
         return body;
     }
+    #include "dell_session.inc"
+    string dell_logout;
     void login(const string& user, const string& password) {
+        if(dell){dell_login(user,password);return;}
         request("login");
         auto page = request("login", "action=SAVE&saveParms=login&filename=login"
             "&spcDevice=(NULL)&spcSocket=(NULL)&spcInlet=(NULL)&index=(NULL)"
@@ -94,6 +98,10 @@ struct Session {
         return read(view.page);
     }
     ~Session() {
+        if(dell && !dell_logout.empty()){
+            try{dell_page(dell_logout);}catch(...){std::cerr<<"Dell sign out failed\n";}
+            return;
+        }
         if (!logout.empty()) {
             try { request(logout); }
             catch (...) { std::cerr << "Switch logout failed\n"; }

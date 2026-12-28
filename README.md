@@ -24,15 +24,32 @@ No install, no dependencies — just unzip and run.
 Unzip and launch `avobuck.exe` (Windows) or the `Avobuck` script (Linux). A `.sha256` for each
 zip is attached to the release if you want to verify the download.
 
-## Dell 2162DS (experimental detection only)
+## Dell 2162DS (experimental)
 
-On application firmware 2.4.0.25463, the Dell RCS web UI uses a PHP login page.
-Detect KVM recognizes the public page after the DSR web check fails. This
-identifies a product label only. It does not verify the server identity.
-No Dell credentials are requested or submitted. Target enumeration, video
-and input for this model are pending. Leave appliance security settings intact.
+The Windows build was tested with application firmware 2.4.0.25463. Detection,
+interactive sign-in and the server list worked on the test unit. The GTK
+frontend uses the same client code but has not been tested on this model.
 
-Run the offline checks with `c++ -std=c++17 test_title.cpp -o test_title && ./test_title`.
+1. Enter the switch address and select **Detect KVM**.
+2. Compare the public key with a trusted reference before signing in.
+3. Select **Servers** and refresh to see current interface types and states.
+4. **Open console** is experimental. Only a unique idle target connected to
+   a single direct port is eligible. The client checks the module against
+   the current connection table. Video and input have not been verified.
+   The test unit timed out during the console TLS handshake.
+
+The client keeps the web session in memory. Keep appliance security settings
+unchanged. The DSR2161 enrollment instructions below do not apply to Dell RCS.
+The prebuilt upstream v0.2.0 downloads do not include this branch.
+
+### Offline checks
+
+Use the normal development dependencies from the build section. Test data is synthetic.
+
+```sh
+c++ -std=c++17 test_title.cpp -o test_title && ./test_title
+c++ -std=c++17 -pthread test_dell.cpp -o test_dell $(pkg-config --cflags --libs libcurl libxml-2.0 openssl) && ./test_dell
+```
 
 ## Supported hardware
 

@@ -49,7 +49,7 @@ unsigned legacyPort=1,legacyCascade=0;      // physical target the next legacy v
 std::atomic<bool> legacyCancel{false};
 LegacyData legacyData;                        // cached ASMP data backing the legacy pages
 inline bool is_legacy(){return family==Family::Legacy;}
-inline int page_count(){return is_legacy()?int(sizeof(legacy_pages)/sizeof(legacy_pages[0])):8;}
+inline int page_count(){return family==Family::DellRcs?1:is_legacy()?int(sizeof(legacy_pages)/sizeof(legacy_pages[0])):8;}
 inline const Page& active_page(){return is_legacy()?legacy_pages[page]:pages[page];}
 wstring wide(const string& s){
     int n=MultiByteToWideChar(CP_UTF8,0,s.data(),s.size(),nullptr,0);
@@ -74,7 +74,7 @@ void controls(){
     for(int i:{16,17,18})enable(window,i,!busy&&online);
     bool leg=is_legacy(),p0=!busy&&online&&page==0;
     ShowWindow(GetDlgItem(window,22),p0?SW_SHOW:SW_HIDE);                                  // Open console / open target
-    ShowWindow(GetDlgItem(window,23),p0?SW_SHOW:SW_HIDE);                                  // Virtual CD (web) / Rename (legacy)
+    ShowWindow(GetDlgItem(window,23),p0&&family!=Family::DellRcs?SW_SHOW:SW_HIDE);                                  // Virtual CD (web) / Rename (legacy)
     if(p0)put(window,23,leg?"Rename...":"Virtual CD...");
     for(int i:{19,20})ShowWindow(GetDlgItem(window,i),!busy&&online&&!leg&&page==2?SW_SHOW:SW_HIDE); // user admin: 8030 only
 }
@@ -128,6 +128,7 @@ void render(const string& data){
         int needed=ListView_GetColumnWidth(list,i)+12;
         ListView_SetColumnWidth(list,i,std::max(needed,std::max(85,int((r.right-24)/col))));
     }
+    if(family==Family::DellRcs){status("Dell 2162DS: "+std::to_string(names.size())+" targets.");return;}
     status(active_page().title+"  /  "+std::to_string(names.size())+" rows. Refresh to update. Double-click an idle server to view.");
 }
 // Format the cached legacy management data as tab-separated rows for the active page.
@@ -152,6 +153,7 @@ string legacy_rows(int p){
     return o.str();
 }
 string read_page(Session& s,int index){
+    if(s.dell)return dell_rows(s);
     string key=pages[index].key;
     if(key=="vm"||key=="kvm")return settings(s.read("settings-"+key),key=="vm");
     View v=key=="power"?View{"view-spcs",0,8}:views.at(key);
@@ -159,6 +161,7 @@ string read_page(Session& s,int index){
 }
 void fill_pages(){
     SendDlgItemMessageW(window,16,LB_RESETCONTENT,0,0);
+    if(family==Family::DellRcs){SendDlgItemMessageW(window,16,LB_ADDSTRING,0,(LPARAM)L"Servers");return;}
     if(is_legacy())for(auto& p:legacy_pages)SendDlgItemMessageW(window,16,LB_ADDSTRING,0,(LPARAM)wide(p.title).c_str());
     else for(auto& p:pages)SendDlgItemMessageW(window,16,LB_ADDSTRING,0,(LPARAM)wide(p.title).c_str());
 }
@@ -275,6 +278,7 @@ void rename_target(){
     },[data]{legacyData=*data;render(legacy_rows(page));status("Target renamed.");});
 }
 void open_selected(bool media=false){
+
     if(is_legacy()){                           // DSR2161: open the selected target over AVSP
         int n=ListView_GetNextItem(GetDlgItem(window,17),-1,LVNI_SELECTED);
         if(n<0||size_t(n)>=legacyData.targets.size()){status("Select a target first.");return;}
@@ -290,6 +294,11 @@ void open_selected(bool media=false){
     int n=ListView_GetNextItem(GetDlgItem(window,17),-1,LVNI_SELECTED);
     if(n<0||size_t(n)>=names.size()){status("Select a server first.");return;}
     string target=names[n];
+    if(family==Family::DellRcs && !screens.count(target)){
+        wchar_t state[64]{};
+        ListView_GetItemText(GetDlgItem(window,17),n,2,state,64);
+        if(wstring(state)!=L"Idle"){status("Select an idle Dell server.");return;}
+    }
     if(media){
         if(!screens.count(target)){status("Open this server’s console first.");return;}
         auto d=screens.at(target);
@@ -311,13 +320,18 @@ void open_selected(bool media=false){
     auto saved=known(true);
     if(saved.count(host)){begin_view(target,saved.at(host));return;}
     auto key=std::make_shared<string>();
-    job("Inspecting console key...",[key]{*key=probe_console(host);},[key,target]{
+    auto pending=std::make_shared<Ticket>();
+    job("Verifying target and console key...",[key,target,pending]{
+        if(client->dell)*pending=open_target(*client,target);
+        *key=probe_console(host);
+    },[key,target,pending]{
         auto note="Trust the console key on "+host+"? Verify before opening.\n\n"+*key+
             "\n\nInput is off until you enable Control. The switch may transmit video unencrypted.";
         status("Waiting for console approval.");
         if(MessageBoxW(window,wide(note).c_str(),L"Avobuck console",MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)==IDYES){
             if(!remember(host,*key,true)){status("Could not save console key.");return;}
-            begin_view(target,*key);
+            if(client->dell)open_view_window(target,*key,pending);
+            else begin_view(target,*key);
         }else status("Cancelled.");
     });
 }
@@ -330,7 +344,7 @@ void saved_list(){
 }
 INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_INITDIALOG){
-        window=d;saved_list();
+        window=d;SetWindowTextW(window,L"Avobuck | 2162DS - RCS 6");saved_list();
         fill_pages();
         ListView_SetExtendedListViewStyle(GetDlgItem(d,17),LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
         controls();status("Enter switch address, inspect its key and verify before signing in.");
@@ -369,8 +383,8 @@ INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
         host=text(d,10);pin.clear();put(d,15,"");
         job("Detecting console...",[]{auto d=dsr::detect(host);family=d.family;model=d.model;pin=d.pin;},[]{
             if(family==Family::DellRcs){
-                for(int id:{12,13,14})enable(window,id,false);
-                status(dell_status);
+                put(window,15,pin);
+                status("Dell 2162DS detected. Verify the displayed server key before signing in.");
                 return;
             }
             put(window,15,pin);status(model+" detected ("+(family==Family::Legacy?"legacy AVSP":"web / APCP")+
@@ -402,11 +416,21 @@ INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
         if(user.empty()||pw.empty()){status("Enter your username and password.");return TRUE;}
         put(d,13,"");page=0;
         auto rows=std::make_shared<string>();
-        job("Connecting...",[rows,pw]{
+        auto warning=std::make_shared<string>();
+        job("Connecting...",[rows,pw,warning]{
             auto s=std::make_unique<Session>(host,pin);
-            s->login(user,pw);*rows=read_page(*s,0);client=std::move(s);
-        },[rows]{
+            s->dell=family==Family::DellRcs;
+            if(s->dell && known().count(host) && known().at(host)!=pin)throw std::runtime_error("Saved server key changed.");
+            s->login(user,pw);
+            try{*rows=read_page(*s,0);}
+            catch(const std::runtime_error& e){
+                if(!s->dell||!s->dellHomeConfirmed)throw;
+                *warning=e.what();
+            }
+            client=std::move(s);
+        },[rows,warning]{
             remember(host,pin);saved_list();online=true;fill_pages();controls();SendDlgItemMessageW(window,16,LB_SETCURSEL,0,0);render(*rows);
+            if(!warning->empty())status(*warning);
         });
     }else if(online){
         if(id==16&&HIWORD(wp)==LBN_SELCHANGE){

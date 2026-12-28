@@ -8,18 +8,7 @@
 #include <cctype>
 
 namespace dsr {
-inline string inspect_key(const string& host,string* model=nullptr) {
-    // Unauthenticated probe only. Credentials are sent on a separate pinned handle.
-    Session probe(host,"sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
-    probe.set(CURLOPT_PINNEDPUBLICKEY, static_cast<const char*>(nullptr));
-    probe.set(CURLOPT_CERTINFO,1L);
-    auto html=probe.request("login");
-    if(model){
-        std::smatch m;
-        if(!std::regex_search(html,m,std::regex("<title> *Avocent +(DSR[0-9]+) *</title>",std::regex::icase)))
-            throw std::runtime_error("No Avocent DSR login page found.");
-        *model=m[1].str();
-    }
+inline string public_key(Session& probe) {
     curl_certinfo* info=nullptr;
     curl_easy_getinfo(probe.handle.get(), CURLINFO_CERTINFO,&info);
     if(info && info->num_of_certs) for(auto p=info->certinfo[0];p;p=p->next) {
@@ -38,6 +27,21 @@ inline string inspect_key(const string& host,string* model=nullptr) {
             return "sha256//"+string(reinterpret_cast<char*>(encoded));
     }
     throw std::runtime_error("Cannot read the switch public key.");
+}
+
+inline string inspect_key(const string& host,string* model=nullptr) {
+    // Unauthenticated probe only. Credentials are sent on a separate pinned handle.
+    Session probe(host,"sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+    probe.set(CURLOPT_PINNEDPUBLICKEY, static_cast<const char*>(nullptr));
+    probe.set(CURLOPT_CERTINFO,1L);
+    auto html=probe.request("login");
+    if(model){
+        std::smatch m;
+        if(!std::regex_search(html,m,std::regex("<title> *Avocent +(DSR[0-9]+) *</title>",std::regex::icase)))
+            throw std::runtime_error("No Avocent DSR login page found.");
+        *model=m[1].str();
+    }
+    return public_key(probe);
 }
 
 inline string prop(xmlNode* node,const char* key=nullptr) {
