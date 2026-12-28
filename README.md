@@ -36,7 +36,10 @@ frontend uses the same client code but has not been tested on this model.
 4. **Open console** is experimental. Only a unique idle target connected to
    a single direct port is eligible. The client checks the module against
    the current connection table. Video and input have not been verified.
-   The test unit timed out during the console TLS handshake.
+   The Dell client allows up to 1.5 seconds after the APCP reply before
+   starting TLS. This allowed the client to read the console public key
+   on the test unit. Verify that key independently before accepting it.
+   The console and web interface may use different keys.
 
 The client keeps the web session in memory. Keep appliance security settings
 unchanged. The DSR2161 enrollment instructions below do not apply to Dell RCS.

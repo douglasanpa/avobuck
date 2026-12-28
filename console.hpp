@@ -55,6 +55,7 @@ inline string launch_link(const string& html,const string& name,const string& id
 struct Ticket {
     string user,token;
     unsigned port=0,channel=0;
+    bool dell=false;
 };
 inline Ticket ticket(string xml,unsigned physical=0,const string& module={}){
     xml.erase(0,xml.find_first_not_of(" \t\r\n"));
@@ -84,7 +85,7 @@ inline Ticket ticket(string xml,unsigned physical=0,const string& module={}){
         if(!path["p"].empty()&&number(path["p"])!=physical)
             throw std::runtime_error("Dell target port changed. Refresh and retry.");
     }
-    Ticket t{args["user"],args["password"],physical?physical:number(path["p"]),number(path["c"])};
+    Ticket t{args["user"],args["password"],physical?physical:number(path["p"]),number(path["c"]),physical!=0};
     if(!t.port||t.user.empty()||t.user.size()>96||t.token.empty()||t.token.size()>96)
         throw std::runtime_error("Invalid console ticket");
     return t;
@@ -133,7 +134,7 @@ class Channel {
     }
 public:
     string key;
-    explicit Channel(const string& host,bool video,bool secure,std::atomic<bool>& cancelled,bool media=false):stop(cancelled){
+    explicit Channel(const string& host,bool video,bool secure,std::atomic<bool>& cancelled,bool media=false,bool dell=false):stop(cancelled){
         relay_openssl_init();   // no-op on 1.1+; required on the static 1.0.2 Windows build
         auto c=transport.get();
         if(!c||!std::regex_match(host,std::regex("[A-Za-z0-9.-]+")))throw std::runtime_error("Invalid switch address");
@@ -167,11 +168,21 @@ public:
            !SSL_CTX_set_cipher_list(ctx.get(),"AES128-SHA"))throw std::runtime_error("TLS setup failed");
         tls.reset(SSL_new(ctx.get()));
         if(!tls||SSL_set_fd(tls.get(),int(fd))!=1)throw std::runtime_error("TLS setup failed");
+        // The 2162DS can acknowledge APCP before the TLS service is ready.
+        // Wait only on Dell secure channels. Keep cancellation responsive.
+        if(dell){
+            stage="Dell APCP transition";
+            for(int i=0;i<15 && !ready(false,100);++i){}
+            stage="TLS handshake";
+        }
         auto until=Clock::now()+10s;
         for(;;){
             ERR_clear_error();int n=SSL_connect(tls.get());if(n==1)break;
             int e=SSL_get_error(tls.get(),n);
-            if(e!=SSL_ERROR_WANT_READ && e!=SSL_ERROR_WANT_WRITE)throw std::runtime_error("DSR TLS negotiation failed");
+            if(e!=SSL_ERROR_WANT_READ && e!=SSL_ERROR_WANT_WRITE){
+                auto reason=ERR_reason_error_string(ERR_peek_last_error());
+                throw std::runtime_error(string("Console TLS failed: ")+(reason?reason:"connection closed"));
+            }
             wait(e==SSL_ERROR_WANT_WRITE,until);
         }
         stage="console data";
@@ -229,7 +240,7 @@ private:
     string state="Opening console...";
     void report(string s){std::lock_guard<std::mutex> l(mutex);state=std::move(s);}
     void stream(const string& address,const string& expected,const Ticket& t){
-        Channel control(address,false,true,stop);
+        Channel control(address,false,true,stop,false,t.dell);
         if(control.key!=expected)throw std::runtime_error("Console key changed");
         Bytes hello(216);std::copy_n("BEEF",4,hello.data());hello[4]=1;hello[7]=216;
         hello[8]=t.user.size();std::copy(t.user.begin(),t.user.end(),hello.begin()+9);
@@ -241,7 +252,7 @@ private:
         if(type!=0x8300||result.size()<8||result[0])throw std::runtime_error("Switch declined the session. Refresh the target list.");
         if(result[3]&1)throw std::runtime_error("Unsupported single-channel mode");
         bool secure=result[3]&2;
-        Channel video(address,true,secure,stop);
+        Channel video(address,true,secure,stop,false,t.dell);
         if(secure&&video.key!=expected)throw std::runtime_error("Video key mismatch");
         Bytes init(16);init[4]=1;init[5]=1;init[7]=16;
         std::copy_n(hello.data()+212,4,init.data()+8);std::copy_n(result.data()+4,4,init.data()+12);
@@ -326,9 +337,9 @@ public:
         return std::move(latest);
     }
 };
-inline string probe_console(const string& address){
+inline string probe_console(const string& address,bool dell=false){
     std::atomic<bool> cancel{false};
-    return Channel(address,false,true,cancel).key;
+    return Channel(address,false,true,cancel,false,dell).key;
 }
 inline Ticket open_target(Session& client,const string& name){
     if(client.dell){

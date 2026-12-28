@@ -251,7 +251,7 @@ void open_server(string name){
     auto saved=known(true);
     if(saved.count(host)){launch_view(name,saved.at(host));return;}
     auto key=std::make_shared<string>();
-    run("Verifying console key…",[key]{*key=probe_console(host);},[=]{
+    run("Verifying console key…",[key]{*key=probe_console(host,session->dell);},[=]{
         clear(mainbox);
         label(mainbox,"Verify the console key","title");
         label(mainbox,host+"  /  "+name,"heading");

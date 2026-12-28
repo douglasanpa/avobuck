@@ -320,7 +320,7 @@ void open_selected(bool media=false){
     auto saved=known(true);
     if(saved.count(host)){begin_view(target,saved.at(host));return;}
     auto key=std::make_shared<string>();
-    job("Verifying console key...",[key]{*key=probe_console(host);},[key,target]{
+    job("Verifying console key...",[key]{*key=probe_console(host,client->dell);},[key,target]{
         auto note="Trust the console key on "+host+"? Verify before opening.\n\n"+*key+
             "\n\nInput is off until you enable Control. The switch may transmit video unencrypted.";
         status("Waiting for console approval.");
@@ -339,7 +339,7 @@ void saved_list(){
 }
 INT_PTR CALLBACK dialog(HWND d,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_INITDIALOG){
-        window=d;SetWindowTextW(window,L"Avobuck | 2162DS - RCS 7");saved_list();
+        window=d;SetWindowTextW(window,L"Avobuck | 2162DS - RCS 8");saved_list();
         fill_pages();
         ListView_SetExtendedListViewStyle(GetDlgItem(d,17),LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
         controls();status("Enter switch address, inspect its key and verify before signing in.");

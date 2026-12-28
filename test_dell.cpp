@@ -7,6 +7,11 @@ int main(){
     if(curl_global_init(CURL_GLOBAL_DEFAULT)!=CURLE_OK)return 1;
     dsr::Session s("switch.example","sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
     s.dell=true;
+    const std::string desc="<jnlp><application-desc><argument>user=test</argument>"
+        "<argument>password=demo</argument>"
+        "<argument>path=p:1,r:example,c:0</argument></application-desc></jnlp>";
+    assert(dsr::ticket(desc,1,"example").dell);
+    assert(!dsr::ticket(desc).dell);
     assert(s.local_path("https://switch.example/login.php")=="/login.php");
     assert(s.local_path("targets.php")=="/targets.php");
     for(auto p:{"https://foreign.example/","http://switch.example/","//outside","../invalid","/x\r\nInjected","https://switch.example.evil/"}){
